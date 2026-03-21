@@ -1,12 +1,14 @@
 import 'result.dart';
 
 sealed class Option<T> {
+  const Option();
+
   bool get isSome;
   bool get isNone;
 
-  bool isSomeAnd(bool Function(T) test);
+  bool isSomeAnd(bool Function(T value) predicate);
 
-  bool isNoneOr(bool Function(T) test);
+  bool isNoneOr(bool Function(T value) predicate);
 
   T expect(String message);
 
@@ -16,23 +18,23 @@ sealed class Option<T> {
 
   T unwrapOrElse(T Function() onNone);
 
-  Option<U> map<U>(U Function(T) toValue);
+  Option<U> map<U>(U Function(T value) toValue);
 
-  Option<T> inspect(void Function(T) onSome);
+  Option<T> inspect(void Function(T value) onSome);
 
-  U mapOr<U>(U defaultValue, U Function(T) toValue);
+  U mapOr<U>(U defaultValue, U Function(T value) toValue);
 
-  U mapOrElse<U>(U Function() onNone, U Function(T) toValue);
+  U mapOrElse<U>(U Function() onNone, U Function(T value) toValue);
 
-  Result<T, E> okOr<E extends Exception>(E err);
+  Result<T, E> okOr<E>(E err);
 
-  Result<T, E> okOrElse<E extends Exception>(E Function() onNone);
+  Result<T, E> okOrElse<E>(E Function() onNone);
 
   Option<U> and<U>(Option<U> other);
 
-  Option<U> andThen<U>(Option<U> Function(T) toOption);
+  Option<U> andThen<U>(Option<U> Function(T value) toOption);
 
-  Option<T> filter(bool Function(T) predicate);
+  Option<T> filter(bool Function(T value) predicate);
 
   Option<T> or(Option<T> other);
 
@@ -41,11 +43,9 @@ sealed class Option<T> {
   Option<T> xor(Option<T> other);
 
   Option<(T, U)> zip<U>(Option<U> other);
-
-  Option<T> copy();
 }
 
-class None<T> implements Option<T> {
+final class None<T> extends Option<T> {
   const None();
 
   @override
@@ -55,16 +55,20 @@ class None<T> implements Option<T> {
   bool get isNone => true;
 
   @override
-  bool isSomeAnd(bool Function(T) test) => false;
+  bool isSomeAnd(bool Function(T value) predicate) => false;
 
   @override
-  bool isNoneOr(bool Function(T) test) => true;
+  bool isNoneOr(bool Function(T value) predicate) => true;
 
   @override
-  T expect(String message) => throw Exception(message);
+  T expect(String message) {
+    throw StateError(message);
+  }
 
   @override
-  T unwrap() => throw Exception('Unwrap called on None');
+  T unwrap() {
+    throw StateError('called `Option.unwrap()` on a `None` value');
+  }
 
   @override
   T unwrapOr(T defaultValue) => defaultValue;
@@ -73,32 +77,31 @@ class None<T> implements Option<T> {
   T unwrapOrElse(T Function() onNone) => onNone();
 
   @override
-  Option<U> map<U>(U Function(T) toValue) => None();
+  Option<U> map<U>(U Function(T value) toValue) => None<U>();
 
   @override
-  Option<T> inspect(void Function(T) onSome) => this;
+  Option<T> inspect(void Function(T value) onSome) => this;
 
   @override
-  U mapOr<U>(U defaultValue, U Function(T) toValue) => defaultValue;
+  U mapOr<U>(U defaultValue, U Function(T value) toValue) => defaultValue;
 
   @override
-  U mapOrElse<U>(U Function() onNone, U Function(T) toValue) => onNone();
+  U mapOrElse<U>(U Function() onNone, U Function(T value) toValue) => onNone();
 
   @override
-  Result<T, E> okOr<E extends Exception>(E err) => Err(err);
+  Result<T, E> okOr<E>(E err) => Err<T, E>(err);
 
   @override
-  Result<T, E> okOrElse<E extends Exception>(E Function() onNone) =>
-      Err(onNone());
+  Result<T, E> okOrElse<E>(E Function() onNone) => Err<T, E>(onNone());
 
   @override
-  Option<U> and<U>(Option<U> other) => None();
+  Option<U> and<U>(Option<U> other) => None<U>();
 
   @override
-  Option<U> andThen<U>(Option<U> Function(T) toOption) => None();
+  Option<U> andThen<U>(Option<U> Function(T value) toOption) => None<U>();
 
   @override
-  Option<T> filter(bool Function(T) predicate) => this;
+  Option<T> filter(bool Function(T value) predicate) => this;
 
   @override
   Option<T> or(Option<T> other) => other;
@@ -110,29 +113,21 @@ class None<T> implements Option<T> {
   Option<T> xor(Option<T> other) => other.isSome ? other : this;
 
   @override
-  Option<(T, U)> zip<U>(Option<U> other) => None();
-
-  @override
-  Option<T> copy() => None();
+  Option<(T, U)> zip<U>(Option<U> other) => None<(T, U)>();
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
       return true;
     }
-    if (other is! None) {
-      return false;
-    }
-    return true;
+    return other.runtimeType == runtimeType && other is None<T>;
   }
 
   @override
-  int get hashCode {
-    return 0;
-  }
+  int get hashCode => runtimeType.hashCode;
 }
 
-class Some<T> implements Option<T> {
+final class Some<T> extends Option<T> {
   const Some(this.value);
 
   final T value;
@@ -144,10 +139,10 @@ class Some<T> implements Option<T> {
   bool get isNone => false;
 
   @override
-  bool isSomeAnd(bool Function(T) test) => test(value);
+  bool isSomeAnd(bool Function(T value) predicate) => predicate(value);
 
   @override
-  bool isNoneOr(bool Function(T) test) => test(value);
+  bool isNoneOr(bool Function(T value) predicate) => predicate(value);
 
   @override
   T expect(String message) => value;
@@ -162,35 +157,36 @@ class Some<T> implements Option<T> {
   T unwrapOrElse(T Function() onNone) => value;
 
   @override
-  Option<U> map<U>(U Function(T) toValue) => Some(toValue(value));
+  Option<U> map<U>(U Function(T value) toValue) => Some<U>(toValue(value));
 
   @override
-  Option<T> inspect(void Function(T) onSome) {
+  Option<T> inspect(void Function(T value) onSome) {
     onSome(value);
     return this;
   }
 
   @override
-  U mapOr<U>(U defaultValue, U Function(T) toValue) => toValue(value);
+  U mapOr<U>(U defaultValue, U Function(T value) toValue) => toValue(value);
 
   @override
-  U mapOrElse<U>(U Function() onNone, U Function(T) toValue) => toValue(value);
+  U mapOrElse<U>(U Function() onNone, U Function(T value) toValue) =>
+      toValue(value);
 
   @override
-  Result<T, E> okOr<E extends Exception>(E err) => Ok(value);
+  Result<T, E> okOr<E>(E err) => Ok<T, E>(value);
 
   @override
-  Result<T, E> okOrElse<E extends Exception>(E Function() onNone) => Ok(value);
+  Result<T, E> okOrElse<E>(E Function() onNone) => Ok<T, E>(value);
 
   @override
   Option<U> and<U>(Option<U> other) => other;
 
   @override
-  Option<U> andThen<U>(Option<U> Function(T) toOption) => toOption(value);
+  Option<U> andThen<U>(Option<U> Function(T value) toOption) => toOption(value);
 
   @override
-  Option<T> filter(bool Function(T) predicate) =>
-      predicate(value) ? this : None();
+  Option<T> filter(bool Function(T value) predicate) =>
+      predicate(value) ? this : None<T>();
 
   @override
   Option<T> or(Option<T> other) => this;
@@ -199,28 +195,24 @@ class Some<T> implements Option<T> {
   Option<T> orElse(Option<T> Function() onNone) => this;
 
   @override
-  Option<T> xor(Option<T> other) => other.isSome ? None() : this;
+  Option<T> xor(Option<T> other) => other.isSome ? None<T>() : this;
 
   @override
-  Option<(T, U)> zip<U>(Option<U> other) =>
-      other.isSome ? Some((value, other.unwrap())) : None();
-
-  @override
-  Option<T> copy() => Some(value);
+  Option<(T, U)> zip<U>(Option<U> other) => switch (other) {
+    Some<U>(value: final otherValue) => Some<(T, U)>((value, otherValue)),
+    None<U>() => None<(T, U)>(),
+  };
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
       return true;
     }
-    if (other is! Some) {
-      return false;
-    }
-    return value == other.value;
+    return other.runtimeType == runtimeType &&
+        other is Some<T> &&
+        value == other.value;
   }
 
   @override
-  int get hashCode {
-    return value.hashCode;
-  }
+  int get hashCode => Object.hash(runtimeType, value);
 }

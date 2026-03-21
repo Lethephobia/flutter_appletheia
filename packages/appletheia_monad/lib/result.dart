@@ -1,22 +1,30 @@
-sealed class Result<T, E extends Exception> {
+import 'option.dart';
+
+sealed class Result<T, E> {
+  const Result();
+
   bool get isOk;
   bool get isErr;
 
-  T? get ok;
+  bool isOkAnd(bool Function(T value) predicate);
 
-  E? get err;
+  bool isErrAnd(bool Function(E error) predicate);
 
-  Result<U, E> map<U>(U Function(T) toValue);
+  Option<T> ok();
 
-  U mapOr<U>(U defaultValue, U Function(T) toValue);
+  Option<E> err();
 
-  U mapOrElse<U>(U Function(E) onErr, U Function(T) toValue);
+  Result<U, E> map<U>(U Function(T value) toValue);
 
-  Result<T, F> mapErr<F extends Exception>(F Function(E) toErr);
+  U mapOr<U>(U defaultValue, U Function(T value) toValue);
 
-  Result<T, E> inspect(void Function(T) onOk);
+  U mapOrElse<U>(U Function(E error) onErr, U Function(T value) toValue);
 
-  Result<T, E> inspectErr(void Function(E) onErr);
+  Result<T, F> mapErr<F>(F Function(E error) toErr);
+
+  Result<T, E> inspect(void Function(T value) onOk);
+
+  Result<T, E> inspectErr(void Function(E error) onErr);
 
   T expect(String message);
 
@@ -28,20 +36,18 @@ sealed class Result<T, E extends Exception> {
 
   Result<U, E> and<U>(Result<U, E> result);
 
-  Result<U, E> andThen<U>(Result<U, E> Function(T) toResult);
+  Result<U, E> andThen<U>(Result<U, E> Function(T value) toResult);
 
-  Result<T, F> or<F extends Exception>(Result<T, F> result);
+  Result<T, F> or<F>(Result<T, F> result);
 
-  Result<T, F> orElse<F extends Exception>(Result<T, F> Function(E) toResult);
+  Result<T, F> orElse<F>(Result<T, F> Function(E error) toResult);
 
   T unwrapOr(T defaultValue);
 
-  T unwrapOrElse(T Function(E) onErr);
-
-  Result<T, E> copy();
+  T unwrapOrElse(T Function(E error) onErr);
 }
 
-class Ok<T, E extends Exception> implements Result<T, E> {
+final class Ok<T, E> extends Result<T, E> {
   const Ok(this.value);
 
   final T value;
@@ -53,31 +59,38 @@ class Ok<T, E extends Exception> implements Result<T, E> {
   bool get isErr => false;
 
   @override
-  T? get ok => value;
+  bool isOkAnd(bool Function(T value) predicate) => predicate(value);
 
   @override
-  E? get err => null;
+  bool isErrAnd(bool Function(E error) predicate) => false;
 
   @override
-  Result<U, E> map<U>(U Function(T) toValue) => Ok(toValue(value));
+  Option<T> ok() => Some(value);
 
   @override
-  U mapOr<U>(U defaultValue, U Function(T) toValue) => toValue(value);
+  Option<E> err() => None<E>();
 
   @override
-  U mapOrElse<U>(U Function(E) onErr, U Function(T) toValue) => toValue(value);
+  Result<U, E> map<U>(U Function(T value) toValue) => Ok<U, E>(toValue(value));
 
   @override
-  Result<T, F> mapErr<F extends Exception>(F Function(E) toErr) => Ok(value);
+  U mapOr<U>(U defaultValue, U Function(T value) toValue) => toValue(value);
 
   @override
-  Result<T, E> inspect(void Function(T) onOk) {
+  U mapOrElse<U>(U Function(E error) onErr, U Function(T value) toValue) =>
+      toValue(value);
+
+  @override
+  Result<T, F> mapErr<F>(F Function(E error) toErr) => Ok<T, F>(value);
+
+  @override
+  Result<T, E> inspect(void Function(T value) onOk) {
     onOk(value);
     return this;
   }
 
   @override
-  Result<T, E> inspectErr(void Function(E) onErr) => this;
+  Result<T, E> inspectErr(void Function(E error) onErr) => this;
 
   @override
   T expect(String message) => value;
@@ -87,55 +100,49 @@ class Ok<T, E extends Exception> implements Result<T, E> {
 
   @override
   E expectErr(String message) {
-    throw Exception(message);
+    throw StateError('$message: $value');
   }
 
   @override
   E unwrapErr() {
-    throw Exception('UnwrapErr called on Ok');
+    throw StateError('called `Result.unwrapErr()` on an `Ok` value: $value');
   }
 
   @override
   Result<U, E> and<U>(Result<U, E> result) => result;
 
   @override
-  Result<U, E> andThen<U>(Result<U, E> Function(T) toResult) => toResult(value);
+  Result<U, E> andThen<U>(Result<U, E> Function(T value) toResult) =>
+      toResult(value);
 
   @override
-  Result<T, F> or<F extends Exception>(Result<T, F> result) => Ok(value);
+  Result<T, F> or<F>(Result<T, F> result) => Ok<T, F>(value);
 
   @override
-  Result<T, F> orElse<F extends Exception>(Result<T, F> Function(E) toResult) {
-    return Ok(value);
-  }
+  Result<T, F> orElse<F>(Result<T, F> Function(E error) toResult) =>
+      Ok<T, F>(value);
 
   @override
   T unwrapOr(T defaultValue) => value;
 
   @override
-  T unwrapOrElse(T Function(E) onErr) => value;
-
-  @override
-  Result<T, E> copy() => Ok(value);
+  T unwrapOrElse(T Function(E error) onErr) => value;
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
       return true;
     }
-    if (other is! Ok) {
-      return false;
-    }
-    return value == other.value;
+    return other.runtimeType == runtimeType &&
+        other is Ok<T, E> &&
+        value == other.value;
   }
 
   @override
-  int get hashCode {
-    return value.hashCode;
-  }
+  int get hashCode => Object.hash(runtimeType, value);
 }
 
-class Err<T, E extends Exception> implements Result<T, E> {
+final class Err<T, E> extends Result<T, E> {
   const Err(this.error);
 
   final E error;
@@ -147,41 +154,47 @@ class Err<T, E extends Exception> implements Result<T, E> {
   bool get isErr => true;
 
   @override
-  T? get ok => null;
+  bool isOkAnd(bool Function(T value) predicate) => false;
 
   @override
-  E? get err => error;
+  bool isErrAnd(bool Function(E error) predicate) => predicate(error);
 
   @override
-  Result<U, E> map<U>(U Function(T) toValue) => Err(error);
+  Option<T> ok() => None<T>();
 
   @override
-  U mapOr<U>(U defaultValue, U Function(T) toValue) => defaultValue;
+  Option<E> err() => Some(error);
 
   @override
-  U mapOrElse<U>(U Function(E) onErr, U Function(T) toValue) => onErr(error);
+  Result<U, E> map<U>(U Function(T value) toValue) => Err<U, E>(error);
 
   @override
-  Result<T, F> mapErr<F extends Exception>(F Function(E) toErr) =>
-      Err(toErr(error));
+  U mapOr<U>(U defaultValue, U Function(T value) toValue) => defaultValue;
 
   @override
-  Result<T, E> inspect(void Function(T) onOk) => this;
+  U mapOrElse<U>(U Function(E error) onErr, U Function(T value) toValue) =>
+      onErr(error);
 
   @override
-  Result<T, E> inspectErr(void Function(E) onErr) {
+  Result<T, F> mapErr<F>(F Function(E error) toErr) => Err<T, F>(toErr(error));
+
+  @override
+  Result<T, E> inspect(void Function(T value) onOk) => this;
+
+  @override
+  Result<T, E> inspectErr(void Function(E error) onErr) {
     onErr(error);
     return this;
   }
 
   @override
   T expect(String message) {
-    throw Exception(message);
+    throw StateError('$message: $error');
   }
 
   @override
   T unwrap() {
-    throw Exception('Unwrap called on Err');
+    throw StateError('called `Result.unwrap()` on an `Err` value: $error');
   }
 
   @override
@@ -191,41 +204,35 @@ class Err<T, E extends Exception> implements Result<T, E> {
   E unwrapErr() => error;
 
   @override
-  Result<U, E> and<U>(Result<U, E> result) => Err(error);
+  Result<U, E> and<U>(Result<U, E> result) => Err<U, E>(error);
 
   @override
-  Result<U, E> andThen<U>(Result<U, E> Function(T) toResult) => Err(error);
+  Result<U, E> andThen<U>(Result<U, E> Function(T value) toResult) =>
+      Err<U, E>(error);
 
   @override
-  Result<T, F> or<F extends Exception>(Result<T, F> result) => result;
+  Result<T, F> or<F>(Result<T, F> result) => result;
 
   @override
-  Result<T, F> orElse<F extends Exception>(Result<T, F> Function(E) toResult) {
-    return toResult(error);
-  }
+  Result<T, F> orElse<F>(Result<T, F> Function(E error) toResult) =>
+      toResult(error);
 
   @override
   T unwrapOr(T defaultValue) => defaultValue;
 
   @override
-  T unwrapOrElse(T Function(E) onErr) => onErr(error);
-
-  @override
-  Result<T, E> copy() => Err(error);
+  T unwrapOrElse(T Function(E error) onErr) => onErr(error);
 
   @override
   bool operator ==(Object other) {
     if (identical(this, other)) {
       return true;
     }
-    if (other is! Err) {
-      return false;
-    }
-    return error == other.error;
+    return other.runtimeType == runtimeType &&
+        other is Err<T, E> &&
+        error == other.error;
   }
 
   @override
-  int get hashCode {
-    return error.hashCode;
-  }
+  int get hashCode => Object.hash(runtimeType, error);
 }
