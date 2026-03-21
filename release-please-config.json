@@ -1,0 +1,78 @@
+{
+  "plugins": [
+    {
+      "type": "linked-versions",
+      "groupName": "appletheia",
+      "components": [
+        "appletheia",
+        "appletheia-application",
+        "appletheia-infrastructure",
+        "appletheia-presentation",
+        "appletheia-monad"
+      ],
+      "merge": true
+    }
+  ],
+  "separate-pull-requests": false,
+  "packages": {
+    "packages/appletheia": {
+      "release-type": "dart",
+      "package-name": "appletheia",
+      "component": "appletheia",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true,
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "pubspec.yaml"
+        }
+      ]
+    },
+    "packages/appletheia_application": {
+      "release-type": "dart",
+      "package-name": "appletheia_application",
+      "component": "appletheia-application",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true,
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "pubspec.yaml"
+        }
+      ]
+    },
+    "packages/appletheia_infrastructure": {
+      "release-type": "dart",
+      "package-name": "appletheia_infrastructure",
+      "component": "appletheia-infrastructure",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true,
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "pubspec.yaml"
+        }
+      ]
+    },
+    "packages/appletheia_presentation": {
+      "release-type": "dart",
+      "package-name": "appletheia_presentation",
+      "component": "appletheia-presentation",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true,
+      "extra-files": [
+        {
+          "type": "generic",
+          "path": "pubspec.yaml"
+        }
+      ]
+    },
+    "packages/appletheia_monad": {
+      "release-type": "dart",
+      "package-name": "appletheia_monad",
+      "component": "appletheia-monad",
+      "include-component-in-tag": true,
+      "include-v-in-tag": true
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "packages/appletheia": "0.0.1",
+  "packages/appletheia_application": "0.0.1",
+  "packages/appletheia_infrastructure": "0.0.1",
+  "packages/appletheia_presentation": "0.0.1",
+  "packages/appletheia_monad": "0.0.1"
+}

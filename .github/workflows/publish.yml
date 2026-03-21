@@ -1,14 +1,202 @@
 name: Publish
 
 on:
-  workflow_dispatch:
+  push:
+    tags:
+      - 'appletheia-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'appletheia-application-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'appletheia-infrastructure-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'appletheia-presentation-v[0-9]+.[0-9]+.[0-9]+*'
+      - 'appletheia-monad-v[0-9]+.[0-9]+.[0-9]+*'
 
 jobs:
-  publish:
-
+  wait_for_application_dependencies:
+    if: startsWith(github.ref_name, 'appletheia-application-v')
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-      - uses: bluefireteam/melos-action@v3
+      - name: Wait for appletheia_monad on pub.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version="${GITHUB_REF_NAME#appletheia-application-v}"
+
+          for attempt in $(seq 1 30); do
+            published_version="$(
+              curl -fsSL "https://pub.dev/api/packages/appletheia_monad" \
+                | jq -r '.latest.version // empty'
+            )"
+
+            if [[ "${published_version}" == "${version}" ]]; then
+              echo "appletheia_monad is available on pub.dev at ${version}"
+              exit 0
+            fi
+
+            echo "Waiting for appletheia_monad ${version} on pub.dev (attempt ${attempt}/30, current: ${published_version:-not found})"
+            sleep 20
+          done
+
+          echo "Timed out waiting for appletheia_monad ${version} on pub.dev" >&2
+          exit 1
+
+  publish_appletheia_application:
+    if: startsWith(github.ref_name, 'appletheia-application-v')
+    needs: wait_for_application_dependencies
+    permissions:
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: packages/appletheia_application
+
+  wait_for_infrastructure_dependencies:
+    if: startsWith(github.ref_name, 'appletheia-infrastructure-v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wait for upstream packages on pub.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version="${GITHUB_REF_NAME#appletheia-infrastructure-v}"
+
+          wait_for_package() {
+            local package_name="$1"
+            local expected_version="$2"
+
+            for attempt in $(seq 1 30); do
+              published_version="$(
+                curl -fsSL "https://pub.dev/api/packages/${package_name}" \
+                  | jq -r '.latest.version // empty'
+              )"
+
+              if [[ "${published_version}" == "${expected_version}" ]]; then
+                echo "${package_name} is available on pub.dev at ${expected_version}"
+                return 0
+              fi
+
+              echo "Waiting for ${package_name} ${expected_version} on pub.dev (attempt ${attempt}/30, current: ${published_version:-not found})"
+              sleep 20
+            done
+
+            echo "Timed out waiting for ${package_name} ${expected_version} on pub.dev" >&2
+            return 1
+          }
+
+          wait_for_package "appletheia_monad" "${version}"
+          wait_for_package "appletheia_application" "${version}"
+
+  publish_appletheia_infrastructure:
+    if: startsWith(github.ref_name, 'appletheia-infrastructure-v')
+    needs: wait_for_infrastructure_dependencies
+    permissions:
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: packages/appletheia_infrastructure
+
+  wait_for_presentation_dependencies:
+    if: startsWith(github.ref_name, 'appletheia-presentation-v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wait for upstream packages on pub.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version="${GITHUB_REF_NAME#appletheia-presentation-v}"
+
+          wait_for_package() {
+            local package_name="$1"
+            local expected_version="$2"
+
+            for attempt in $(seq 1 30); do
+              published_version="$(
+                curl -fsSL "https://pub.dev/api/packages/${package_name}" \
+                  | jq -r '.latest.version // empty'
+              )"
+
+              if [[ "${published_version}" == "${expected_version}" ]]; then
+                echo "${package_name} is available on pub.dev at ${expected_version}"
+                return 0
+              fi
+
+              echo "Waiting for ${package_name} ${expected_version} on pub.dev (attempt ${attempt}/30, current: ${published_version:-not found})"
+              sleep 20
+            done
+
+            echo "Timed out waiting for ${package_name} ${expected_version} on pub.dev" >&2
+            return 1
+          }
+
+          wait_for_package "appletheia_monad" "${version}"
+          wait_for_package "appletheia_application" "${version}"
+          wait_for_package "appletheia_infrastructure" "${version}"
+
+  publish_appletheia_presentation:
+    if: startsWith(github.ref_name, 'appletheia-presentation-v')
+    needs: wait_for_presentation_dependencies
+    permissions:
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: packages/appletheia_presentation
+
+  publish_appletheia_monad:
+    if: startsWith(github.ref_name, 'appletheia-monad-v')
+    permissions:
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: packages/appletheia_monad
+
+  wait_for_appletheia_dependencies:
+    if: startsWith(github.ref_name, 'appletheia-v')
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Wait for upstream packages on pub.dev
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version="${GITHUB_REF_NAME#appletheia-v}"
+
+          wait_for_package() {
+            local package_name="$1"
+            local expected_version="$2"
+
+            for attempt in $(seq 1 30); do
+              published_version="$(
+                curl -fsSL "https://pub.dev/api/packages/${package_name}" \
+                  | jq -r '.latest.version // empty'
+              )"
+
+              if [[ "${published_version}" == "${expected_version}" ]]; then
+                echo "${package_name} is available on pub.dev at ${expected_version}"
+                return 0
+              fi
+
+              echo "Waiting for ${package_name} ${expected_version} on pub.dev (attempt ${attempt}/30, current: ${published_version:-not found})"
+              sleep 20
+            done
+
+            echo "Timed out waiting for ${package_name} ${expected_version} on pub.dev" >&2
+            return 1
+          }
+
+          wait_for_package "appletheia_monad" "${version}"
+          wait_for_package "appletheia_application" "${version}"
+          wait_for_package "appletheia_infrastructure" "${version}"
+          wait_for_package "appletheia_presentation" "${version}"
+
+  publish_appletheia:
+    if: startsWith(github.ref_name, 'appletheia-v')
+    needs: wait_for_appletheia_dependencies
+    permissions:
+      id-token: write
+    uses: dart-lang/setup-dart/.github/workflows/publish.yml@v1
+    with:
+      working-directory: packages/appletheia
