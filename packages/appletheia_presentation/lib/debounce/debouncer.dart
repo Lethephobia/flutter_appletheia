@@ -1,34 +1,32 @@
 import 'dart:async';
 
+import 'package:appletheia_monad/appletheia_monad.dart';
+
+import 'debouncer_error.dart';
+
 class Debouncer {
   Debouncer({required this.duration});
 
   final Duration duration;
   Timer? _timer;
-  Completer? _completer;
+  bool _isDisposed = false;
 
-  void run(FutureOr<void> Function() action) async {
-    if (_timer?.isActive ?? false) {
-      _timer?.cancel();
+  Result<void, DebouncerError> run(FutureOr<void> Function() action) {
+    if (_isDisposed) {
+      return Err<void, DebouncerError>(const DebouncerDisposedError());
     }
-    _timer = Timer(duration, action);
-  }
 
-  Future<T> runWait<T>(FutureOr<T> Function() action) {
-    _completer ??= Completer<T>();
-    final completer = _completer!;
-    if (_timer?.isActive ?? false) {
-      _timer?.cancel();
-    }
+    _timer?.cancel();
     _timer = Timer(duration, () {
-      var result = action();
-      _completer?.complete(result);
-      _completer = null;
+      unawaited(Future<void>.sync(action));
     });
-    return completer.future as Future<T>;
+
+    return Ok<void, DebouncerError>(null);
   }
 
   void dispose() {
     _timer?.cancel();
+    _timer = null;
+    _isDisposed = true;
   }
 }
