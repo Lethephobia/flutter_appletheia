@@ -10,7 +10,7 @@ workspace:
   - packages/appletheia_presentation
   - packages/appletheia_monad
 dev_dependencies:
-  melos: ^7.2.0
+  melos: ^8.0.0
   build_runner: ^2.10.0
 
 melos:
